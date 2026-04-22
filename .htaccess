@@ -1,0 +1,77 @@
+# ==========================================================================
+# Jersey Shore Pressure Washing — Apache hardening
+# Drop this file at the site root. Requires mod_headers, mod_rewrite, mod_deflate.
+# ==========================================================================
+
+# ---------- Force HTTPS ----------
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Redirect http → https
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# ---------- Security headers ----------
+<IfModule mod_headers.c>
+  # Force HTTPS for 1 year, include subdomains. Only enable AFTER HTTPS is working.
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+  # Content Security Policy. Mirrors the meta tag but headers take precedence.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self' mailto:; upgrade-insecure-requests"
+
+  # Prevent embedding in iframes (clickjacking).
+  Header always set X-Frame-Options "DENY"
+
+  # Stop MIME-sniffing.
+  Header always set X-Content-Type-Options "nosniff"
+
+  # Don't leak full URL in Referer to other origins.
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+  # Deny access to sensors / other browser features we don't use.
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=(), payment=(), usb=()"
+
+  # Cross-origin isolation (safe defaults for a static marketing site).
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Cross-Origin-Resource-Policy "same-origin"
+
+  # Remove headers that leak server info.
+  Header unset X-Powered-By
+  Header unset Server
+</IfModule>
+ServerSignature Off
+
+# ---------- Block access to hidden files & sensitive extensions ----------
+<FilesMatch "^\.|\.(htaccess|htpasswd|ini|log|sh|bak|swp|env|json|md|gitignore)$">
+  Require all denied
+</FilesMatch>
+
+# Disable directory listings.
+Options -Indexes -MultiViews
+
+# ---------- Default charset ----------
+AddDefaultCharset UTF-8
+
+# ---------- Caching ----------
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault                              "access plus 1 month"
+  ExpiresByType text/html                     "access plus 0 seconds"
+  ExpiresByType text/css                      "access plus 1 month"
+  ExpiresByType application/javascript        "access plus 1 month"
+  ExpiresByType image/jpeg                    "access plus 1 year"
+  ExpiresByType image/png                     "access plus 1 year"
+  ExpiresByType image/webp                    "access plus 1 year"
+  ExpiresByType image/svg+xml                 "access plus 1 year"
+  ExpiresByType image/x-icon                  "access plus 1 year"
+  ExpiresByType font/woff2                    "access plus 1 year"
+</IfModule>
+
+# ---------- Compression ----------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json image/svg+xml
+</IfModule>
+
+# ---------- Custom error pages (optional) ----------
+# ErrorDocument 404 /index.html
